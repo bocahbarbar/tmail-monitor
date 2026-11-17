@@ -3,12 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\OtpCode;
 use App\Models\MailAccount;
-use App\Models\Message;
+use App\Models\OtpCode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
 
 class OtpApiController extends Controller
 {
@@ -30,7 +28,7 @@ class OtpApiController extends Controller
             ->orderBy('created_at', 'desc')
             ->first();
 
-        if (!$otp) {
+        if (! $otp) {
             return response()->json([
                 'success' => false,
                 'email' => $email,
@@ -81,11 +79,11 @@ class OtpApiController extends Controller
      */
     public function testInject(Request $request)
     {
-        $email   = $request->input('email', 'test@example.com');
+        $email = $request->input('email', 'test@example.com');
         $subject = $request->input('subject', 'Test OTP Email');
-        $body    = $request->input('body', '');
+        $body = $request->input('body', '');
 
-        if (!$body) {
+        if (! $body) {
             return response()->json([
                 'success' => false,
                 'message' => 'Field "body" wajib diisi dengan isi email yang mengandung OTP.',
@@ -94,34 +92,34 @@ class OtpApiController extends Controller
 
         $otp = $this->extractOtp($body);
 
-        if (!$otp) {
+        if (! $otp) {
             return response()->json([
-                'success'  => false,
-                'email'    => $email,
-                'subject'  => $subject,
-                'body'     => $body,
-                'message'  => 'Tidak ada OTP yang berhasil diekstrak dari body email. Pastikan ada angka 4–8 digit.',
+                'success' => false,
+                'email' => $email,
+                'subject' => $subject,
+                'body' => $body,
+                'message' => 'Tidak ada OTP yang berhasil diekstrak dari body email. Pastikan ada angka 4–8 digit.',
             ], 200);
         }
 
         $record = OtpCode::create([
-            'message_id' => 'TEST-' . uniqid(),
+            'message_id' => 'TEST-'.uniqid(),
             'to_address' => $email,
-            'otp'        => $otp,
-            'source'     => $subject,
-            'status'     => 'active',
+            'otp' => $otp,
+            'source' => $subject,
+            'status' => 'active',
         ]);
 
         return response()->json([
-            'success'    => true,
-            'email'      => $email,
-            'subject'    => $subject,
-            'body'       => $body,
-            'otp_found'  => $otp,
+            'success' => true,
+            'email' => $email,
+            'subject' => $subject,
+            'body' => $body,
+            'otp_found' => $otp,
             'otp_length' => strlen($otp),
             'message_id' => $record->message_id,
             'created_at' => $record->created_at->format('Y-m-d H:i:s'),
-            'note'       => 'OTP berhasil disimpan ke DB. Sekarang bisa dicek via POST /api/otp',
+            'note' => 'OTP berhasil disimpan ke DB. Sekarang bisa dicek via POST /api/otp',
         ], 201);
     }
 
@@ -158,9 +156,10 @@ class OtpApiController extends Controller
                     'timestamp' => now()->format('Y-m-d H:i:s'),
                 ], 500);
             }
+
             return response()->json([
                 'success' => false,
-                'error' => 'Database error: ' . $e->getMessage(),
+                'error' => 'Database error: '.$e->getMessage(),
                 'data' => [],
                 'timestamp' => now()->format('Y-m-d H:i:s'),
             ], 500);
@@ -178,109 +177,32 @@ class OtpApiController extends Controller
     private function fetchAllAccountMessages()
     {
         $accounts = MailAccount::active()->get();
-        if ($accounts->isEmpty())
+        if ($accounts->isEmpty()) {
             return 0;
+        }
 
         $totalProcessed = 0;
         foreach ($accounts as $account) {
             try {
-                $count = $this->fetchMailTmMessages($account);
+                $count = $this->fetchTempMailMessages($account);
                 $totalProcessed += $count;
-                $account->update([
-                    'message_count' => $account->message_count + $count,
-                    'last_fetch_at' => now(),
-                ]);
             } catch (\Exception $e) {
                 logger()->error("Failed to fetch messages for {$account->email}", ['error' => $e->getMessage()]);
+
                 continue;
             }
         }
+
         return $totalProcessed;
     }
 
-    private function fetchMailTmMessages($account)
+    private function fetchTempMailMessages($account)
     {
-        $bearerToken = $account->bearer_token;
-
-        $response = Http::timeout(10)->withHeaders([
-            'accept' => '*/*',
-            'authorization' => "Bearer {$bearerToken}",
-        ])->get('https://api.mail.tm/messages');
-
-        if (!$response->successful()) {
-            throw new \Exception('Failed to fetch messages list: HTTP ' . $response->status());
-        }
-
-        $data = $response->json();
-        if (!isset($data['hydra:member'])) {
-            throw new \Exception('Invalid response format from Mail.TM API');
-        }
-
-        $messagesList = $data['hydra:member'];
-        $existingMessageIds = Message::pluck('message_id')->toArray();
-        $newMessages = array_filter($messagesList, fn($item) => !in_array($item['id'], $existingMessageIds));
-        $processedCount = 0;
-
-        foreach ($newMessages as $messageItem) {
-            $messageId = $messageItem['id'];
-            $detailResponse = Http::timeout(10)->withHeaders([
-                'accept' => '*/*',
-                'authorization' => "Bearer {$bearerToken}",
-            ])->get("https://api.mail.tm/messages/{$messageId}");
-
-            if (!$detailResponse->successful())
-                continue;
-
-            $detailData = $detailResponse->json();
-            $intro = $detailData['intro'] ?? '';
-            $textContent = $detailData['text'] ?? '';
-            $htmlRaw = $detailData['html'] ?? '';
-            $htmlContent = strip_tags(is_array($htmlRaw) ? implode(' ', $htmlRaw) : $htmlRaw);
-            $fullContent = $intro . ' ' . $textContent . ' ' . $htmlContent;
-            $otp = $this->extractOtp($fullContent);
-
-            Message::create([
-                'message_id' => $messageId,
-                'to_address' => $detailData['to'][0]['address'] ?? null,
-                'subject' => $detailData['subject'] ?? null,
-                'intro' => $intro,
-                'created_at_api' => $detailData['createdAt'] ?? null,
-                'raw_json' => $detailData,
-            ]);
-
-            if ($otp) {
-                OtpCode::create([
-                    'message_id' => $messageId,
-                    'to_address' => $detailData['to'][0]['address'] ?? null,
-                    'otp' => $otp,
-                    'source' => $detailData['subject'] ?? 'Unknown',
-                    'status' => 'active',
-                ]);
-            }
-            $processedCount++;
-        }
-        return $processedCount;
+        return app(\App\Services\TempMailSync::class)->sync($account);
     }
 
     private function extractOtp($text)
     {
-        if (!$text)
-            return null;
-        $text = strip_tags(html_entity_decode($text));
-        $patterns = [
-            '/(?:code|otp|verification|pin|token)[:\s]*[#]?\s*[:\-]?\s*(\d{6})/i',
-            '/(?:your|the|is)[:\s]+(\d{6})\s*(?:is|$)/i',
-            '/\b(\d{6})\b(?!\d)/',
-            '/(?:code|otp|verification|pin|token)[:\s]*[#]?\s*[:\-]?\s*(\d{4,8})/i',
-            '/\b(\d{4})\b(?!\d)/',
-        ];
-        foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $text, $matches)) {
-                $otp = $matches[1];
-                if (strlen($otp) >= 4 && strlen($otp) <= 8)
-                    return $otp;
-            }
-        }
-        return null;
+        return \App\Support\OtpExtractor::extract($text);
     }
 }

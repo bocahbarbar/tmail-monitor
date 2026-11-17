@@ -10,7 +10,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
 
 class ResolveMailTmOtp implements ShouldQueue
 {
@@ -18,52 +17,19 @@ class ResolveMailTmOtp implements ShouldQueue
 
     public function handle(): void
     {
-        // ambil message yang belum punya OTP
-        $messages = Message::whereNotIn(
-            'message_id',
-            OtpCode::pluck('message_id')
-        )->limit(20)->get();
-
+        $messages = Message::whereNotIn('message_id', OtpCode::select('message_id'))->limit(20)->get();
         foreach ($messages as $message) {
-
-            // 1️⃣ coba dari intro
-            $otp = OtpExtractor::extract($message->intro);
-
+            $data = $message->raw_json ?? [];
+            // Use stored bodies: historical mail.tm messages remain readable locally.
+            $html = $data['body_html'] ?? $data['html'] ?? '';
+            $html = is_array($html) ? implode(' ', $html) : $html;
+            $otp = OtpExtractor::extract(($data['body_text'] ?? $data['text'] ?? $message->intro).' '.strip_tags($html));
             if ($otp) {
-                OtpCode::create([
-                    'message_id' => $message->message_id,
-                    'to_address' => $message->to_address,
-                    'otp'        => $otp,
-                    'source'     => 'intro',
-                    'status'     => 'success',
+                OtpCode::firstOrCreate(['message_id' => $message->message_id], [
+                    'to_address' => $message->to_address, 'otp' => $otp,
+                    'source' => $message->subject ?? 'Unknown', 'status' => 'active',
                 ]);
-                continue;
             }
-
-            // 2️⃣ fallback ke detail message
-            $detail = Http::withHeaders([
-                'authorization' => config('services.mailtm.token'),
-            ])->get('https://api.mail.tm/messages/' . $message->message_id);
-
-            if (!$detail->successful()) {
-                OtpCode::create([
-                    'message_id' => $message->message_id,
-                    'to_address' => $message->to_address,
-                    'status'     => 'failed',
-                ]);
-                continue;
-            }
-
-            $body = $detail->json()['text'] ?? null;
-            $otp  = OtpExtractor::extract($body);
-
-            OtpCode::create([
-                'message_id' => $message->message_id,
-                'to_address' => $message->to_address,
-                'otp'        => $otp,
-                'source'     => $otp ? 'detail' : null,
-                'status'     => $otp ? 'success' : 'failed',
-            ]);
         }
     }
 }

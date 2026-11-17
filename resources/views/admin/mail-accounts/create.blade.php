@@ -25,35 +25,30 @@
 
                         <div class="mb-3">
                             <label class="form-label">Nama <span class="text-danger">*</span></label>
-                            <input type="text" name="name" class="form-control" 
-                                   value="{{ old('name') }}" 
+                            <input type="text" name="name" class="form-control"
+                                   value="{{ old('name') }}"
                                    placeholder="Contoh: Main Account, Backup Email, etc"
                                    required>
                             <small class="text-muted">Nama identifikasi untuk akun ini</small>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label">Bearer Token <span class="text-danger">*</span></label>
-                            <textarea name="bearer_token" class="form-control font-monospace" 
-                                      rows="4" 
-                                      placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                                      required>{{ old('bearer_token') }}</textarea>
-                            <small class="text-muted">
-                                <i class="fas fa-info-circle"></i> Bearer token untuk API mail.tm. 
-                                <strong>Email dan domain akan otomatis diambil dari API!</strong>
-                            </small>
+                            <label for="email" class="form-label">Email temp-mail.io</label>
+                            <input id="email" type="email" name="email" class="form-control"
+                                   value="{{ old('email') }}" placeholder="rmi@olipii.com" required maxlength="255">
+                            <small class="text-muted">Gunakan domain temp-mail.io yang tersedia. Alamat yang kedaluwarsa akan dibuat ulang otomatis.</small>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label">Notes</label>
-                            <textarea name="notes" class="form-control" 
-                                      rows="3" 
+                            <textarea name="notes" class="form-control"
+                                      rows="3"
                                       placeholder="Catatan tambahan (opsional)">{{ old('notes') }}</textarea>
                         </div>
 
                         <div class="mb-3">
                             <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" name="is_active" 
+                                <input class="form-check-input" type="checkbox" name="is_active" value="1"
                                        id="is_active" {{ old('is_active', true) ? 'checked' : '' }}>
                                 <label class="form-check-label" for="is_active">
                                     <strong>Aktifkan akun ini</strong>
@@ -79,18 +74,10 @@
             <!-- Info Card -->
             <div class="card mt-3">
                 <div class="card-header bg-info text-white">
-                    <h6 class="mb-0"><i class="fas fa-question-circle"></i> Cara Mendapatkan Bearer Token</h6>
+                    <h6 class="mb-0">Menggunakan temp-mail.io</h6>
                 </div>
                 <div class="card-body">
-                    <ol class="mb-0">
-                        <li>Buka <a href="https://mail.tm" target="_blank">https://mail.tm</a></li>
-                        <li>Buat akun baru atau login ke akun existing</li>
-                        <li>Buka Developer Tools (F12) → Network tab</li>
-                        <li>Lakukan action apapun di mail.tm (refresh, buka email, dll)</li>
-                        <li>Cari request ke <code>api.mail.tm</code></li>
-                        <li>Di Request Headers, copy nilai dari <code>Authorization: Bearer ...</code></li>
-                        <li>Paste token tersebut (tanpa kata "Bearer") ke form di atas</li>
-                    </ol>
+                    <p class="mb-0">Masukkan alamat lengkap, misalnya rmi@olipii.com. Aplikasi memeriksa inbox dan membuat alamat tersebut jika sudah tidak tersedia. Bearer token tidak diperlukan.</p>
                 </div>
             </div>
         </div>

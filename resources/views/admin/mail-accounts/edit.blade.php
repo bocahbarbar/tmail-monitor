@@ -26,46 +26,27 @@
 
                         <div class="mb-3">
                             <label class="form-label">Nama <span class="text-danger">*</span></label>
-                            <input type="text" name="name" class="form-control" 
-                                   value="{{ old('name', $mailAccount->name) }}" 
+                            <input type="text" name="name" class="form-control"
+                                   value="{{ old('name', $mailAccount->name) }}"
                                    required>
                         </div>
 
-                        <!-- Display current email/domain (read-only) -->
                         <div class="mb-3">
-                            <label class="form-label">Email Address (Auto-detected)</label>
-                            <input type="text" class="form-control" 
-                                   value="{{ $mailAccount->email }}" 
-                                   readonly>
-                            <small class="text-muted">Email akan di-update otomatis jika token diubah</small>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Domain (Auto-detected)</label>
-                            <input type="text" class="form-control" 
-                                   value="{{ $mailAccount->domain }}" 
-                                   readonly>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">Bearer Token <span class="text-danger">*</span></label>
-                            <textarea name="bearer_token" class="form-control font-monospace" 
-                                      rows="4" 
-                                      required>{{ old('bearer_token', $mailAccount->bearer_token) }}</textarea>
-                            <small class="text-muted">
-                                <i class="fas fa-info-circle"></i> Account info akan di-refresh jika token diubah
-                            </small>
+                            <label for="email" class="form-label">Email temp-mail.io</label>
+                            <input id="email" type="email" name="email" class="form-control"
+                                   value="{{ old('email', $mailAccount->email) }}" placeholder="rmi@olipii.com" required maxlength="255">
+                            <small class="text-muted">Gunakan domain temp-mail.io yang tersedia. Alamat yang kedaluwarsa akan dibuat ulang otomatis.</small>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label">Notes</label>
-                            <textarea name="notes" class="form-control" 
+                            <textarea name="notes" class="form-control"
                                       rows="3">{{ old('notes', $mailAccount->notes) }}</textarea>
                         </div>
 
                         <div class="mb-3">
                             <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" name="is_active" 
+                                <input class="form-check-input" type="checkbox" name="is_active" value="1"
                                        id="is_active" {{ old('is_active', $mailAccount->is_active) ? 'checked' : '' }}>
                                 <label class="form-check-label" for="is_active">
                                     <strong>Aktifkan akun ini</strong>
@@ -84,7 +65,7 @@
                             Total Messages Fetched: {{ $mailAccount->message_count }}<br>
                             Last Fetch: {{ $mailAccount->last_fetch_at ? $mailAccount->last_fetch_at->format('Y-m-d H:i:s') : 'Never' }}<br>
                             Account Created: {{ $mailAccount->account_created_at ? $mailAccount->account_created_at->format('Y-m-d H:i:s') : 'N/A' }}<br>
-                            Status: 
+                            Status:
                             @if($mailAccount->is_disabled)
                                 <span class="badge bg-danger">Disabled</span>
                             @elseif($mailAccount->is_deleted)

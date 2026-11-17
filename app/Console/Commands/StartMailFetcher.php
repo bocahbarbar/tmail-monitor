@@ -2,12 +2,15 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Jobs\FetchMailTmMessages;
+use Illuminate\Console\Command;
 
 class StartMailFetcher extends Command
 {
-    protected $signature   = 'mailtm:start';
+    protected $signature = 'tempmail:start';
+
+    protected $aliases = ['mailtm:start'];
+
     protected $description = 'Dispatch job FetchMailTmMessages pertama kali ke queue. Job akan terus self-dispatch setiap 5 detik.';
 
     public function handle()

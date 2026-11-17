@@ -27,6 +27,10 @@ class MailAccount extends Model
         'notes',
     ];
 
+    protected $hidden = ['bearer_token'];
+
+    protected $attributes = ['bearer_token' => ''];
+
     protected $casts = [
         'is_active' => 'boolean',
         'is_disabled' => 'boolean',
