@@ -77,15 +77,19 @@ class CloudFlareMailSync
                         continue;
                     }
 
+                    // Ambil alamat penerima spesifik jika ada alias (misal: akunmi0911+6178343341@elnusatour.id)
+                    // Cloudflare email worker menyimpan alias asli di field snippet: "Inbound email from ... to ALIAS at ..."
+                    $originalTo = $this->extractOriginalRecipient($detail['snippet'] ?? '', $recipient);
+
                     // Gunakan renderedContent untuk extraksi OTP
                     $text = $detail['renderedContent'] ?? ($detail['snippet'] ?? '');
                     $otp  = OtpExtractor::extract($text);
 
-                    $newMessages = DB::transaction(function () use ($detail, $text, $otp, $recipient, $emailId) {
+                    $newMessages = DB::transaction(function () use ($detail, $text, $otp, $originalTo, $emailId) {
                         $message = Message::firstOrCreate(
                             ['message_id' => $emailId],
                             [
-                                'to_address'      => $recipient ?: $detail['user']['email'] ?? '',
+                                'to_address'      => $originalTo ?: ($detail['user']['email'] ?? ''),
                                 'subject'         => $detail['subject'] ?? null,
                                 'intro'           => mb_substr($text, 0, 255),
                                 'created_at_api'  => $detail['receivedAt'] ?? null,
@@ -132,6 +136,22 @@ class CloudFlareMailSync
 
             return $processed;
         }) ?? 0;
+    }
+
+    /**
+     * Ekstrak alamat penerima asli dari snippet jika menggunakan email sub-addressing / alias (+suffix).
+     * Contoh format snippet: "Inbound email from noreply@... to AKUNMI0911+6178343341@elnusatour.id at 2026-..."
+     */
+    private function extractOriginalRecipient(string $snippet, string $fallback): string
+    {
+        if (preg_match('/to\s+([^\s]+@[^\s]+)\s+at/i', $snippet, $matches)) {
+            $extracted = trim($matches[1]);
+            if (filter_var($extracted, FILTER_VALIDATE_EMAIL)) {
+                return strtolower($extracted);
+            }
+        }
+
+        return strtolower($fallback);
     }
 
     /**
