@@ -12,6 +12,7 @@ class MailAccount extends Model
     protected $fillable = [
         'name',
         'email',
+        'provider',   // 'tempmail' | 'cloudflare'
         'domain',
         'account_id',
         'bearer_token',

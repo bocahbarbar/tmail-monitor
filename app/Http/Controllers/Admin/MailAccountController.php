@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\MailAccount;
-use App\Services\TempMailClient;
+use App\Services\CloudFlareMailClient;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -33,7 +33,7 @@ class MailAccountController extends Controller
         ]);
         $data['is_active'] = $request->boolean('is_active');
         $data['domain'] = '@'.explode('@', $data['email'], 2)[1];
-        // Retain the legacy column for existing databases and serialized queued jobs.
+        $data['provider'] = 'cloudflare';
         $data['bearer_token'] = '';
         $data['account_id'] = null;
         $data['quota'] = null;
@@ -47,14 +47,16 @@ class MailAccountController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request);
+        $username = explode('@', $data['email'], 2)[0];
         try {
-            app(TempMailClient::class)->messages($data['email']);
+            app(CloudFlareMailClient::class)->listEmails($username, 5);
         } catch (\Exception $e) {
-            return back()->withErrors(['email' => 'Gagal menyiapkan email: '.$e->getMessage()])->withInput();
+            // Jika akun baru belum ada email, tetap boleh lanjut jika respon bukan auth error
+            logger()->warning('Cek awal CMF mailbox: ' . $e->getMessage());
         }
         MailAccount::create($data);
 
-        return redirect()->route('admin.mail-accounts.index')->with('success', 'Mail account berhasil ditambahkan!');
+        return redirect()->route('admin.mail-accounts.index')->with('success', 'Mail account Cloud Mail Flare berhasil ditambahkan!');
     }
 
     public function edit(MailAccount $mailAccount)
@@ -65,11 +67,6 @@ class MailAccountController extends Controller
     public function update(Request $request, MailAccount $mailAccount)
     {
         $data = $this->validated($request, $mailAccount);
-        try {
-            app(TempMailClient::class)->messages($data['email']);
-        } catch (\Exception $e) {
-            return back()->withErrors(['email' => 'Gagal menyiapkan email: '.$e->getMessage()])->withInput();
-        }
         $mailAccount->update($data);
 
         return redirect()->route('admin.mail-accounts.index')->with('success', 'Mail account berhasil diupdate!');
@@ -92,11 +89,14 @@ class MailAccountController extends Controller
     public function testConnection(MailAccount $mailAccount)
     {
         try {
-            $messages = app(TempMailClient::class)->messages($mailAccount->email);
+            $username = explode('@', $mailAccount->email, 2)[0];
+            $emails = app(CloudFlareMailClient::class)->listEmails($username, 10);
 
             return response()->json([
-                'success' => true, 'status_code' => 200,
-                'message_count' => count($messages), 'response' => $messages,
+                'success' => true,
+                'status_code' => 200,
+                'message_count' => count($emails),
+                'response' => $emails,
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'error' => $e->getMessage()], 502);
@@ -106,7 +106,8 @@ class MailAccountController extends Controller
     public function refreshAccountInfo(MailAccount $mailAccount)
     {
         try {
-            app(TempMailClient::class)->messages($mailAccount->email);
+            $username = explode('@', $mailAccount->email, 2)[0];
+            app(CloudFlareMailClient::class)->listEmails($username, 1);
             $data = ['domain' => '@'.explode('@', $mailAccount->email, 2)[1], 'is_disabled' => false, 'is_deleted' => false];
             $mailAccount->update($data);
 

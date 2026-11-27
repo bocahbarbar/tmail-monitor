@@ -7,11 +7,11 @@ use Illuminate\Console\Command;
 
 class StartMailFetcher extends Command
 {
-    protected $signature = 'tempmail:start';
+    protected $signature = 'cmf:start';
 
-    protected $aliases = ['mailtm:start'];
+    protected $aliases = ['tempmail:start', 'mailtm:start'];
 
-    protected $description = 'Dispatch job FetchMailTmMessages pertama kali ke queue. Job akan terus self-dispatch setiap 5 detik.';
+    protected $description = 'Dispatch job FetchMailTmMessages (Cloud Mail Flare fetcher) ke queue.';
 
     public function handle()
     {

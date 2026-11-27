@@ -94,10 +94,10 @@ class OtpController extends Controller
 
         foreach ($accounts as $account) {
             try {
-                $count = $this->fetchTempMailMessages($account);
+                $count = app(\App\Services\CloudFlareMailSync::class)->sync($account);
                 $totalProcessed += $count;
 
-                logger()->info("Account {$account->email} fetched {$count} messages");
+                logger()->info("Account {$account->email} fetched {$count} messages from CMF");
             } catch (\Exception $e) {
                 logger()->error("Failed to fetch messages for {$account->email}", [
                     'error' => $e->getMessage(),
@@ -108,10 +108,5 @@ class OtpController extends Controller
         }
 
         return $totalProcessed;
-    }
-
-    private function fetchTempMailMessages($account)
-    {
-        return app(\App\Services\TempMailSync::class)->sync($account);
     }
 }

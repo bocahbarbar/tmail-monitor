@@ -64,11 +64,12 @@ Route::prefix('admin')->group(function () {
             $checks['active_account_exists'] = $account !== null;
             if ($account) {
                 try {
-                    $messages = app(\App\Services\TempMailClient::class)->messages($account->email);
+                    $username = explode('@', $account->email, 2)[0];
+                    $messages = app(\App\Services\CloudFlareMailClient::class)->listEmails($username, 5);
                     $checks['api_reachable'] = true;
                     $checks['message_count'] = count($messages);
                 } catch (\Exception $e) {
-                    $checks['errors'][] = 'API: '.$e->getMessage();
+                    $checks['errors'][] = 'CMF API: '.$e->getMessage();
                 }
             }
 

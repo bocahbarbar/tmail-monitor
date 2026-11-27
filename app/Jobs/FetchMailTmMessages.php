@@ -46,6 +46,6 @@ class FetchMailTmMessages implements ShouldQueue
 
     private function fetchMessages(MailAccount $account): int
     {
-        return app(\App\Services\TempMailSync::class)->sync($account);
+        return app(\App\Services\CloudFlareMailSync::class)->sync($account);
     }
 }
